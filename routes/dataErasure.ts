@@ -100,16 +100,21 @@ router.post('/', (req: Request<Record<string, unknown>, Record<string, unknown>,
         _logo_: utils.extractFilename(config.get('application.logo'))
       }
 
-      if (req.body.layout) {
-        const filePath: string = path.resolve(req.body.layout).toLowerCase()
-        const isForbiddenFile: boolean = (filePath.includes('ftp') || filePath.includes('ctf.key') || filePath.includes('encryptionkeys'))
-        if (!isForbiddenFile) {
+      if (req.body.layout && typeof req.body.layout === 'string') {
+        const viewsDir: string = path.resolve(__dirname, '../views')
+        const filePath: string = path.resolve(viewsDir, req.body.layout)
+        const relativePath: string = path.relative(viewsDir, filePath)
+        const isSafe: boolean = !!relativePath && !relativePath.startsWith('..') && !path.isAbsolute(relativePath)
+
+        const filePathLower = filePath.toLowerCase()
+        const isForbiddenFile: boolean = (filePathLower.includes('ftp') || filePathLower.includes('ctf.key') || filePathLower.includes('encryptionkeys'))
+        if (isSafe && !isForbiddenFile) {
           res.render('dataErasureResult', {
             ...req.body,
             ...themeVars
-          }, (error, html) => {
+          }, (error: any, html: any) => {
             if (!html || error) {
-              next(new Error(error.message))
+              next(new Error(error ? error.message : 'Rendering error'))
             } else {
               const sendlfrResponse: string = html.slice(0, 100) + '......'
               res.send(sendlfrResponse)
@@ -119,6 +124,8 @@ router.post('/', (req: Request<Record<string, unknown>, Record<string, unknown>,
         } else {
           next(new Error('File access not allowed'))
         }
+      } else if (req.body.layout) {
+        next(new Error('File access not allowed'))
       } else {
         res.render('dataErasureResult', {
           ...req.body,
